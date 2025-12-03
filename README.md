@@ -181,5 +181,3 @@ Contributions are welcome\! If you find a bug or want to add a feature (like USB
 ## License
 
 MIT License. See LICENSE file for details.
-
-```
