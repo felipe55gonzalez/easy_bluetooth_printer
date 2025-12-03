@@ -1,9 +1,9 @@
 name: easy_bluetooth_printer
 description: A simplified thermal printer library for Flutter. Handles Bluetooth scanning, auto-connection, and receipt building.
 version: 0.0.1
-homepage: https://github.com/tu_usuario/easy_bluetooth_printer
-repository: https://github.com/tu_usuario/easy_bluetooth_printer
-issue_tracker: https://github.com/tu_usuario/easy_bluetooth_printer/issues
+homepage: https://github.com/felipe55gonzalez/easy_bluetooth_printer
+repository: https://github.com/felipe55gonzalez/easy_bluetooth_printer
+issue_tracker: https://github.com/felipe55gonzalez/easy_bluetooth_printer/issues
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -12,23 +12,11 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-
-  # --- CORE ---
-  # Esta es la versión estable que usabas en tu código
   bluetooth_print_plus: ^2.4.6
-
-  # --- ESC/POS ---
-  # CORRECCIÓN: La versión real es 1.1.0 (no existe 2.0.0)
   esc_pos_utils: ^1.1.0
-
-  # --- UTILIDADES ---
   shared_preferences: ^2.5.3
   path_provider: ^2.1.5
-
-  # --- IMÁGENES ---
-  # IMPORTANTE: esc_pos_utils 1.1.0 depende de image ^3.0.0.
-  # No uses la versión 4.0.0 o superior o tendrás conflictos de versiones.
-  image: 3.3.0
+  image: ^3.3.0
 
 dev_dependencies:
   flutter_test:

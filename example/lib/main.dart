@@ -20,6 +20,9 @@ class _MyAppState extends State<MyApp> {
   // Default paper size configuration
   PaperSize _paperSize = PaperSize.mm80;
 
+  // NEW: Variable to control simulation mode
+  bool _isSimulationMode = false;
+
   @override
   void initState() {
     super.initState();
@@ -88,11 +91,37 @@ class _MyAppState extends State<MyApp> {
         .text('Thank you for your purchase', align: PosAlign.center)
         .cut();
 
-    // 4. Send to printer
-    try {
-      await PrinterManager.instance.printBytes(builder.build());
-    } catch (e) {
-      debugPrint("Error printing: $e");
+    // 4. Send to printer OR Simulate
+    final bytes = builder.build();
+
+    if (_isSimulationMode) {
+      // --- SIMULATION LOGIC ---
+      debugPrint("--- START SIMULATED PRINT ---");
+      debugPrint("Data size: ${bytes.length} bytes");
+      debugPrint(
+          "Content (Hex): ${bytes.map((e) => e.toRadixString(16).padLeft(2, '0')).join(' ')}");
+      debugPrint("--- END SIMULATED PRINT ---");
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Simulation successful. Check debug console.'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+    } else {
+      // --- REAL PRINT LOGIC ---
+      try {
+        await PrinterManager.instance.printBytes(bytes);
+      } catch (e) {
+        debugPrint("Error printing: $e");
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Error: $e"), backgroundColor: Colors.red),
+        );
+      }
     }
   }
 
@@ -105,46 +134,84 @@ class _MyAppState extends State<MyApp> {
           // Quick configuration section
           Padding(
             padding: const EdgeInsets.all(8.0),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
+            child: Column(
               children: [
-                DropdownButton<PaperSize>(
-                  value: _paperSize,
-                  items: const [
-                    DropdownMenuItem(
-                        value: PaperSize.mm80, child: Text('80mm')),
-                    DropdownMenuItem(
-                        value: PaperSize.mm58, child: Text('58mm')),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    DropdownButton<PaperSize>(
+                      value: _paperSize,
+                      items: const [
+                        DropdownMenuItem(
+                            value: PaperSize.mm80, child: Text('80mm')),
+                        DropdownMenuItem(
+                            value: PaperSize.mm58, child: Text('58mm')),
+                      ],
+                      onChanged: (val) {
+                        if (val != null) setState(() => _paperSize = val);
+                      },
+                    ),
+                    ElevatedButton(
+                      onPressed: () {
+                        PrinterConfig.setLanguage(isEnglish: false);
+                        setState(() {});
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                              content: Text('Language set to Spanish')),
+                        );
+                      },
+                      child: const Text('Set Spanish'),
+                    ),
                   ],
-                  onChanged: (val) {
-                    if (val != null) setState(() => _paperSize = val);
-                  },
                 ),
-                ElevatedButton(
-                  onPressed: () {
-                    // Test switching language back to Spanish
-                    PrinterConfig.setLanguage(isEnglish: false);
-                    setState(() {}); // Reload to see changes in the list
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Language set to Spanish')),
-                    );
+                const SizedBox(height: 10),
+                // NEW: Toggle for simulation mode
+                SwitchListTile(
+                  title: const Text("Simulation Mode"),
+                  subtitle:
+                      const Text("Use this if you don't have a printer device"),
+                  value: _isSimulationMode,
+                  activeColor: Colors.orange,
+                  onChanged: (val) {
+                    setState(() {
+                      _isSimulationMode = val;
+                    });
                   },
-                  child: const Text('Set Spanish'),
                 ),
               ],
             ),
           ),
           const Divider(thickness: 2),
 
-          // HERE WE USE YOUR WIDGET: The device list
+          // DEVICE LIST (OR SIMULATION MESSAGE)
           Expanded(
-            child: BluetoothDeviceList(
-              onDeviceSelected: (device) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Selected: ${device.name}')),
-                );
-              },
-            ),
+            child: _isSimulationMode
+                ? const Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.developer_mode,
+                            size: 64, color: Colors.orange),
+                        SizedBox(height: 16),
+                        Text(
+                          "Simulation Mode Active",
+                          style: TextStyle(
+                              fontSize: 20, fontWeight: FontWeight.bold),
+                        ),
+                        Text(
+                          "Prints will be logged to the console.",
+                          style: TextStyle(color: Colors.grey),
+                        ),
+                      ],
+                    ),
+                  )
+                : BluetoothDeviceList(
+                    onDeviceSelected: (device) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Selected: ${device.name}')),
+                      );
+                    },
+                  ),
           ),
 
           // Giant print button
@@ -156,17 +223,28 @@ class _MyAppState extends State<MyApp> {
               initialData: false,
               builder: (context, snapshot) {
                 final isConnected = snapshot.data ?? false;
+
+                // Enable button if connected OR if in simulation mode
+                final canPrint = isConnected || _isSimulationMode;
+
                 return ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: isConnected ? Colors.blue : Colors.grey,
+                    backgroundColor: canPrint
+                        ? (_isSimulationMode ? Colors.orange : Colors.blue)
+                        : Colors.grey,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                   ),
-                  icon: const Icon(Icons.print, color: Colors.white),
+                  icon: Icon(_isSimulationMode ? Icons.bug_report : Icons.print,
+                      color: Colors.white),
                   label: Text(
-                    isConnected ? 'PRINT TEST TICKET' : 'CONNECT A PRINTER',
+                    _isSimulationMode
+                        ? 'SIMULATE PRINT (DEBUG)'
+                        : (isConnected
+                            ? 'PRINT TEST TICKET'
+                            : 'CONNECT A PRINTER'),
                     style: const TextStyle(color: Colors.white, fontSize: 16),
                   ),
-                  onPressed: isConnected ? _printDemo : null,
+                  onPressed: canPrint ? _printDemo : null,
                 );
               },
             ),
