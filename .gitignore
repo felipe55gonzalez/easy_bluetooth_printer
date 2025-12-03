@@ -1,0 +1,51 @@
+# --- DART & FLUTTER ---
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+.pub-cache/
+.pub/
+
+# --- ARCHIVOS GENERADOS ---
+pubspec.lock
+# Nota: En apps se recomienda subir pubspec.lock, pero en LIBRERÍAS
+# a veces se ignora. Para evitar problemas ahora, vamos a ignorarlo.
+
+# --- ANDROID (Ignorar builds, mantener código) ---
+**/android/**/gradle-wrapper.jar
+**/android/.gradle
+**/android/captures/
+**/android/gradlew
+**/android/gradlew.bat
+**/android/local.properties
+**/android/**/GeneratedPluginRegistrant.java
+
+# --- IOS (Ignorar builds, mantener código) ---
+**/ios/**/*.mode1v3
+**/ios/**/*.mode2v3
+**/ios/**/*.moved-aside
+**/ios/**/*.pbxuser
+**/ios/**/*.perspectivev3
+**/ios/**/*sync/
+**/ios/**/.DS_Store
+**/ios/**/GeneratedPluginRegistrant.h
+**/ios/**/GeneratedPluginRegistrant.m
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/flutter_export_environment.sh
+**/ios/Flutter/app.framework
+**/ios/Flutter/App.framework
+
+# --- IDEs (VS Code, Android Studio, IntelliJ) ---
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+.DS_Store
+
+# --- EXCEPCIONES (Opcional) ---
+# Si quisieras ignorar todo en example excepto lib y pubspec,
+# se configuraría aquí, pero NO lo hagas.
+# Queremos subir el example completo (android/ios) para que
+# quien descargue tu librería pueda probarla de inmediato.

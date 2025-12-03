@@ -1,0 +1,119 @@
+import 'dart:async';
+import 'package:bluetooth_print_plus/bluetooth_print_plus.dart';
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'models/printer_config.dart';
+
+class PrinterManager {
+  static final PrinterManager _instance = PrinterManager._internal();
+  static PrinterManager get instance => _instance;
+
+  factory PrinterManager() => _instance;
+
+  PrinterManager._internal();
+
+  BluetoothDevice? _connectedDevice;
+
+  final StreamController<bool> _isConnectedController =
+      StreamController<bool>.broadcast();
+  final StreamController<bool> _isScanningController =
+      StreamController<bool>.broadcast();
+  final StreamController<List<BluetoothDevice>> _scanResultsController =
+      StreamController<List<BluetoothDevice>>.broadcast();
+
+  Stream<bool> get isConnectedStream => _isConnectedController.stream;
+  Stream<bool> get isScanningStream => _isScanningController.stream;
+  Stream<List<BluetoothDevice>> get scanResultsStream =>
+      _scanResultsController.stream;
+
+  BluetoothDevice? get connectedDevice => _connectedDevice;
+
+  static const String _prefKeyAddress = 'easy_bt_printer_address';
+
+  String get _msgBluetoothOff => PrinterConfig.strings.bluetoothOff;
+  String get _msgNoPrinter => PrinterConfig.strings.noPrinterConnected;
+  String get _msgSendError => PrinterConfig.strings.dataSendError;
+  String get _msgAutoFail => PrinterConfig.strings.autoConnectionFailed;
+  String get _msgSavedName => PrinterConfig.strings.savedPrinter;
+
+  Future<void> init() async {
+    BluetoothPrintPlus.connectState.listen((state) {
+      final isConnected = state == ConnectState.connected;
+      _isConnectedController.add(isConnected);
+      if (!isConnected) _connectedDevice = null;
+    });
+
+    BluetoothPrintPlus.isScanning.listen((scanning) {
+      _isScanningController.add(scanning);
+    });
+
+    BluetoothPrintPlus.scanResults.listen((results) {
+      _scanResultsController.add(results);
+    });
+
+    await _tryAutoConnect();
+  }
+
+  Future<void> startScan(
+      {Duration timeout = const Duration(seconds: 4)}) async {
+    _scanResultsController.add([]);
+
+    if (!BluetoothPrintPlus.isBlueOn) {
+      throw Exception(_msgBluetoothOff);
+    }
+    await BluetoothPrintPlus.startScan(timeout: timeout);
+  }
+
+  Future<void> stopScan() async {
+    await BluetoothPrintPlus.stopScan();
+  }
+
+  Future<void> connect(BluetoothDevice device) async {
+    if (_connectedDevice?.address == device.address) return;
+
+    if (_connectedDevice != null) {
+      await disconnect();
+    }
+
+    await BluetoothPrintPlus.connect(device);
+    _connectedDevice = device;
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_prefKeyAddress, device.address);
+  }
+
+  Future<void> disconnect() async {
+    await BluetoothPrintPlus.disconnect();
+    _connectedDevice = null;
+  }
+
+  Future<void> _tryAutoConnect() async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedAddress = prefs.getString(_prefKeyAddress);
+
+    if (savedAddress != null && _connectedDevice == null) {
+      final device = BluetoothDevice(_msgSavedName, savedAddress);
+      try {
+        await BluetoothPrintPlus.connect(device);
+        _connectedDevice = device;
+        _isConnectedController.add(true);
+      } catch (e) {
+        debugPrint("$_msgAutoFail: $e");
+      }
+    }
+  }
+
+  Future<void> printBytes(List<int> bytes) async {
+    if (_connectedDevice == null) {
+      throw Exception(_msgNoPrinter);
+    }
+
+    if (bytes.isEmpty) return;
+
+    try {
+      await BluetoothPrintPlus.write(Uint8List.fromList(bytes));
+    } catch (e) {
+      throw Exception("$_msgSendError: $e");
+    }
+  }
+}
