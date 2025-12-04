@@ -1,4 +1,8 @@
-import 'package:esc_pos_utils/esc_pos_utils.dart';
+import 'esc_pos/generator.dart';
+import 'esc_pos/enums.dart';
+import 'esc_pos/pos_styles.dart';
+import 'esc_pos/barcode.dart';
+import 'esc_pos/capability_profile.dart'; 
 import 'package:image/image.dart' as img;
 
 class PrintBuilder {

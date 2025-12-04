@@ -1,11 +1,12 @@
 library easy_bluetooth_printer;
-
 export 'src/printer_manager.dart';
 export 'src/print_builder.dart';
 export 'src/models/printer_config.dart';
 export 'src/i18n/printer_messages.dart';
 export 'ui/bluetooth_device_list.dart';
-
-export 'package:esc_pos_utils/esc_pos_utils.dart';
-export 'package:bluetooth_print_plus/bluetooth_print_plus.dart'
-    show BluetoothDevice;
+export 'src/esc_pos/enums.dart';
+export 'src/esc_pos/pos_styles.dart';
+export 'src/esc_pos/barcode.dart';
+export 'src/esc_pos/generator.dart';
+export 'src/esc_pos/capability_profile.dart';
+export 'package:bluetooth_print_plus/bluetooth_print_plus.dart' show BluetoothDevice;

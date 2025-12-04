@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 import 'package:bluetooth_print_plus/bluetooth_print_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -14,18 +15,14 @@ class PrinterManager {
 
   BluetoothDevice? _connectedDevice;
 
-  final StreamController<bool> _isConnectedController =
-      StreamController<bool>.broadcast();
-  final StreamController<bool> _isScanningController =
-      StreamController<bool>.broadcast();
-  final StreamController<List<BluetoothDevice>> _scanResultsController =
-      StreamController<List<BluetoothDevice>>.broadcast();
+  final StreamController<bool> _isConnectedController = StreamController<bool>.broadcast();
+  final StreamController<bool> _isScanningController = StreamController<bool>.broadcast();
+  final StreamController<List<BluetoothDevice>> _scanResultsController = StreamController<List<BluetoothDevice>>.broadcast();
 
   Stream<bool> get isConnectedStream => _isConnectedController.stream;
   Stream<bool> get isScanningStream => _isScanningController.stream;
-  Stream<List<BluetoothDevice>> get scanResultsStream =>
-      _scanResultsController.stream;
-
+  Stream<List<BluetoothDevice>> get scanResultsStream => _scanResultsController.stream;
+  
   BluetoothDevice? get connectedDevice => _connectedDevice;
 
   static const String _prefKeyAddress = 'easy_bt_printer_address';
@@ -54,10 +51,9 @@ class PrinterManager {
     await _tryAutoConnect();
   }
 
-  Future<void> startScan(
-      {Duration timeout = const Duration(seconds: 4)}) async {
-    _scanResultsController.add([]);
-
+  Future<void> startScan({Duration timeout = const Duration(seconds: 4)}) async {
+    _scanResultsController.add([]); 
+    
     if (!BluetoothPrintPlus.isBlueOn) {
       throw Exception(_msgBluetoothOff);
     }
@@ -75,11 +71,22 @@ class PrinterManager {
       await disconnect();
     }
 
-    await BluetoothPrintPlus.connect(device);
-    _connectedDevice = device;
+    try {
+      await BluetoothPrintPlus.connect(device).timeout(
+        const Duration(seconds: 10),
+        onTimeout: () {
+          throw TimeoutException("Connection timed out");
+        },
+      );
+      
+      _connectedDevice = device;
 
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_prefKeyAddress, device.address);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_prefKeyAddress, device.address!);
+    } catch (e) {
+      _connectedDevice = null;
+      rethrow;
+    }
   }
 
   Future<void> disconnect() async {
@@ -94,7 +101,7 @@ class PrinterManager {
     if (savedAddress != null && _connectedDevice == null) {
       final device = BluetoothDevice(_msgSavedName, savedAddress);
       try {
-        await BluetoothPrintPlus.connect(device);
+        await BluetoothPrintPlus.connect(device).timeout(const Duration(seconds: 5));
         _connectedDevice = device;
         _isConnectedController.add(true);
       } catch (e) {
@@ -103,15 +110,26 @@ class PrinterManager {
     }
   }
 
-  Future<void> printBytes(List<int> bytes) async {
+  Future<void> printBytes(List<int> bytes, {int chunkSize = 1024, int delayMs = 20}) async {
     if (_connectedDevice == null) {
       throw Exception(_msgNoPrinter);
     }
-
+    
     if (bytes.isEmpty) return;
 
     try {
-      await BluetoothPrintPlus.write(Uint8List.fromList(bytes));
+      final len = bytes.length;
+      if (len <= chunkSize) {
+        await BluetoothPrintPlus.write(Uint8List.fromList(bytes));
+      } else {
+        for (var i = 0; i < len; i += chunkSize) {
+          var end = (i + chunkSize < len) ? i + chunkSize : len;
+          var chunk = bytes.sublist(i, end);
+          
+          await BluetoothPrintPlus.write(Uint8List.fromList(chunk));
+          await Future.delayed(Duration(milliseconds: delayMs));
+        }
+      }
     } catch (e) {
       throw Exception("$_msgSendError: $e");
     }

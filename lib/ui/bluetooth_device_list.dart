@@ -1,15 +1,17 @@
 import 'package:bluetooth_print_plus/bluetooth_print_plus.dart';
 import 'package:flutter/material.dart';
 import '../src/printer_manager.dart';
-import '../src/models/printer_config.dart'; // Importante importar esto
+import '../src/models/printer_config.dart';
 
-/// Un widget listo para usar que muestra una lista de dispositivos Bluetooth.
-/// Maneja el escaneo y la conexión automáticamente.
 class BluetoothDeviceList extends StatefulWidget {
-  /// Callback opcional que se ejecuta al conectar exitosamente un dispositivo.
   final Function(BluetoothDevice)? onDeviceSelected;
+  final Widget Function(BuildContext, BluetoothDevice, bool, VoidCallback)? deviceBuilder;
 
-  const BluetoothDeviceList({super.key, this.onDeviceSelected});
+  const BluetoothDeviceList({
+    super.key, 
+    this.onDeviceSelected,
+    this.deviceBuilder,
+  });
 
   @override
   State<BluetoothDeviceList> createState() => _BluetoothDeviceListState();
@@ -17,16 +19,15 @@ class BluetoothDeviceList extends StatefulWidget {
 
 class _BluetoothDeviceListState extends State<BluetoothDeviceList> {
   final PrinterManager _manager = PrinterManager.instance;
-  final strings = PrinterConfig.strings;
+  final strings = PrinterConfig.strings; 
+
   @override
   void initState() {
     super.initState();
-    // Iniciar escaneo automáticamente al abrir el widget
     _startScan();
   }
 
   void _startScan() {
-    // Pequeño delay para asegurar que la UI esté lista
     Future.delayed(Duration.zero, () async {
       try {
         await _manager.startScan(timeout: const Duration(seconds: 4));
@@ -50,10 +51,8 @@ class _BluetoothDeviceListState extends State<BluetoothDeviceList> {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        // Encabezado con estado de escaneo
         _buildHeader(),
         const Divider(),
-        // Lista de dispositivos
         Expanded(
           child: StreamBuilder<List<BluetoothDevice>>(
             stream: _manager.scanResultsStream,
@@ -84,7 +83,7 @@ class _BluetoothDeviceListState extends State<BluetoothDeviceList> {
       initialData: false,
       builder: (context, snapshot) {
         final isScanning = snapshot.data ?? false;
-
+        
         return Padding(
           padding: const EdgeInsets.all(8.0),
           child: Row(
@@ -104,7 +103,7 @@ class _BluetoothDeviceListState extends State<BluetoothDeviceList> {
                 IconButton(
                   icon: const Icon(Icons.refresh),
                   onPressed: _startScan,
-                  tooltip: strings.rescan,
+                  tooltip: strings.searching,
                 ),
             ],
           ),
@@ -135,32 +134,45 @@ class _BluetoothDeviceListState extends State<BluetoothDeviceList> {
         stream: _manager.isConnectedStream,
         initialData: false,
         builder: (context, snapshot) {
-          // Verificamos si este ítem específico es el conectado
-          final isConnected =
-              _manager.connectedDevice?.address == device.address;
+          final isConnected = _manager.connectedDevice?.address == device.address;
+
+          final onTapAction = () async {
+             try {
+               if (isConnected) {
+                 await _manager.disconnect();
+               } else {
+                 await _manager.connect(device);
+                 if (widget.onDeviceSelected != null) {
+                   widget.onDeviceSelected!(device);
+                 }
+               }
+             } catch (e) {
+               if (context.mounted) {
+                 ScaffoldMessenger.of(context).showSnackBar(
+                   SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+                 );
+               }
+             }
+          };
+
+          if (widget.deviceBuilder != null) {
+            return widget.deviceBuilder!(context, device, isConnected, onTapAction);
+          }
 
           return ListTile(
             leading: Icon(
               isConnected ? Icons.print : Icons.print_disabled,
               color: isConnected ? Colors.green : Colors.grey,
             ),
-            title: Text(device.name),
-            subtitle: Text(device.address),
+            title: Text(device.name ?? strings.unknownDevice),
+            subtitle: Text(device.address ?? ""),
             trailing: isConnected
                 ? TextButton(
-                    onPressed: () async {
-                      await _manager.disconnect();
-                    },
-                    child: Text(strings.disconnect,
-                        style: const TextStyle(color: Colors.red)),
+                    onPressed: onTapAction,
+                    child: Text(strings.disconnect, style: const TextStyle(color: Colors.red)),
                   )
                 : ElevatedButton(
-                    onPressed: () async {
-                      await _manager.connect(device);
-                      if (widget.onDeviceSelected != null) {
-                        widget.onDeviceSelected!(device);
-                      }
-                    },
+                    onPressed: onTapAction,
                     child: Text(strings.connect),
                   ),
           );

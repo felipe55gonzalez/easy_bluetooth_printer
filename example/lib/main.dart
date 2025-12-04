@@ -4,7 +4,7 @@ import 'package:permission_handler/permission_handler.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Initialize the printer manager
+  // Inicializamos el manager para la auto-conexión
   await PrinterManager.instance.init();
   runApp(const MaterialApp(home: MyApp()));
 }
@@ -17,21 +17,21 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> {
-  // Default paper size configuration
+  // Configuración por defecto
   PaperSize _paperSize = PaperSize.mm80;
 
-  // NEW: Variable to control simulation mode
+  // Variable para controlar el modo simulación
   bool _isSimulationMode = false;
 
   @override
   void initState() {
     super.initState();
-    // Set the library language to English by default
+    // Configuramos el idioma a Inglés por defecto para el ejemplo
     PrinterConfig.setLanguage(isEnglish: true);
     _requestPermissions();
   }
 
-  // The app is responsible for requesting permissions, not the library.
+  // La app es responsable de pedir permisos, no la librería.
   Future<void> _requestPermissions() async {
     await [
       Permission.bluetooth,
@@ -41,18 +41,14 @@ class _MyAppState extends State<MyApp> {
     ].request();
   }
 
-  // Full printing example
+  // Ejemplo de impresión completa
   Future<void> _printDemo() async {
-    // 1. Load profile (usually 'default' works for most printers)
-    final profile = await CapabilityProfile.load();
-
-    // 2. Create the builder using our new PrintBuilder class
+    // 1. Crear el builder (Ya no necesitamos cargar CapabilityProfile)
     final builder = PrintBuilder.create(
       paperSize: _paperSize,
-      profile: profile,
     );
 
-    // 3. Design the ticket
+    // 2. Diseñar el ticket
     builder
         .text('PRINT DEMO',
             align: PosAlign.center, bold: true, size: PosTextSize.size2)
@@ -67,7 +63,7 @@ class _MyAppState extends State<MyApp> {
           styles: const PosStyles(align: PosAlign.right)),
     ]).hr();
 
-    // Adding items
+    // Agregamos items
     builder
         .keyValue('Coca Cola 600ml', '\$ 1.50')
         .keyValue('Snickers Bar', '\$ 1.20')
@@ -76,14 +72,14 @@ class _MyAppState extends State<MyApp> {
 
     builder.feed(1);
 
-    // Testing the new Barcode support
+    // Probamos el soporte de Código de Barras (CODE39)
     builder
         .text('Barcode (CODE39):', align: PosAlign.center)
         .barcode(Barcode.code39([65, 66, 67, 49, 50, 51])); // ABC123
 
     builder.feed(1);
 
-    // Testing QR Code
+    // Probamos QR Code
     builder.qrcode('https://pub.dev/packages/easy_bluetooth_printer');
 
     builder
@@ -91,11 +87,12 @@ class _MyAppState extends State<MyApp> {
         .text('Thank you for your purchase', align: PosAlign.center)
         .cut();
 
-    // 4. Send to printer OR Simulate
+    // 3. Generar los bytes
     final bytes = builder.build();
 
+    // 4. Enviar a imprimir O Simular
     if (_isSimulationMode) {
-      // --- SIMULATION LOGIC ---
+      // --- LÓGICA DE SIMULACIÓN ---
       debugPrint("--- START SIMULATED PRINT ---");
       debugPrint("Data size: ${bytes.length} bytes");
       debugPrint(
@@ -111,11 +108,12 @@ class _MyAppState extends State<MyApp> {
         ),
       );
     } else {
-      // --- REAL PRINT LOGIC ---
+      // --- LÓGICA REAL DE IMPRESIÓN ---
       try {
         await PrinterManager.instance.printBytes(bytes);
       } catch (e) {
         debugPrint("Error printing: $e");
+
         if (!mounted) return;
 
         ScaffoldMessenger.of(context).showSnackBar(
@@ -131,7 +129,7 @@ class _MyAppState extends State<MyApp> {
       appBar: AppBar(title: const Text('Easy Bluetooth Printer Demo')),
       body: Column(
         children: [
-          // Quick configuration section
+          // Sección de configuración rápida
           Padding(
             padding: const EdgeInsets.all(8.0),
             child: Column(
@@ -165,7 +163,7 @@ class _MyAppState extends State<MyApp> {
                   ],
                 ),
                 const SizedBox(height: 10),
-                // NEW: Toggle for simulation mode
+                // Switch para modo simulación
                 SwitchListTile(
                   title: const Text("Simulation Mode"),
                   subtitle:
@@ -183,13 +181,13 @@ class _MyAppState extends State<MyApp> {
           ),
           const Divider(thickness: 2),
 
-          // DEVICE LIST (OR SIMULATION MESSAGE)
+          // LISTA DE DISPOSITIVOS (O MENSAJE DE SIMULACIÓN)
           Expanded(
             child: _isSimulationMode
-                ? const Center(
+                ? Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
+                      children: const [
                         Icon(Icons.developer_mode,
                             size: 64, color: Colors.orange),
                         SizedBox(height: 16),
@@ -214,7 +212,7 @@ class _MyAppState extends State<MyApp> {
                   ),
           ),
 
-          // Giant print button
+          // Botón gigante de imprimir
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(16),
@@ -224,7 +222,7 @@ class _MyAppState extends State<MyApp> {
               builder: (context, snapshot) {
                 final isConnected = snapshot.data ?? false;
 
-                // Enable button if connected OR if in simulation mode
+                // Habilitar si está conectado O si es simulación
                 final canPrint = isConnected || _isSimulationMode;
 
                 return ElevatedButton.icon(
@@ -234,7 +232,8 @@ class _MyAppState extends State<MyApp> {
                         : Colors.grey,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                   ),
-                  icon: Icon(_isSimulationMode ? Icons.bug_report : Icons.print,
+                  icon: Icon(
+                      _isSimulationMode ? Icons.bug_report : Icons.print,
                       color: Colors.white),
                   label: Text(
                     _isSimulationMode
